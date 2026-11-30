@@ -1,3 +1,4 @@
 const authRoutes = require("./auth.routes");
+const weatherRoutes = require("./weather.routes");
 
-module.exports = {authRoutes, };
+module.exports = {authRoutes, weatherRoutes };
