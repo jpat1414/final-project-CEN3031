@@ -417,7 +417,12 @@ function getActivityId(req, res) {
   return activityId;
 }
 
-function sendVotingError(res, result, allowCompleted = false) {
+function sendVotingError(
+  res,
+  result,
+  allowCompleted = false,
+  allowFinalized = false
+) {
   if (result.notFound || result.optionNotFound) {
     return res.status(404).json({
       message: result.optionNotFound ? "Voting option not found" : "Activity not found",
@@ -436,7 +441,7 @@ function sendVotingError(res, result, allowCompleted = false) {
     });
   }
 
-  if (result.finalized) {
+  if (result.finalized && !allowFinalized) {
     return res.status(409).json({
       message: "Voting has already been finalized",
     });
@@ -526,7 +531,7 @@ async function getVotingOptions(req, res) {
       activityId,
       req.user.userId
     );
-    const errorResponse = sendVotingError(res, result, true);
+    const errorResponse = sendVotingError(res, result, true, true);
     if (errorResponse) {
       return errorResponse;
     }
