@@ -2,7 +2,7 @@
 const express = require("express");
 const cors = require("cors");
 
-const { authRoutes, weatherRoutes, activityRoutes } = require("./routes");
+const { authRoutes, weatherRoutes, activityRoutes, friendRoutes } = require("./routes");
 
 const app = express();
 
@@ -18,5 +18,6 @@ app.get("/health", (req, res) => {
 app.use("/api/auth", authRoutes);
 app.use("/api/weather", weatherRoutes);
 app.use("/api/activities", activityRoutes);
+app.use("/api/friends", friendRoutes);
 
 module.exports = app;

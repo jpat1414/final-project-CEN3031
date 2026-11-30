@@ -100,7 +100,7 @@ async function createActivity(req, res) {
 
 async function getActivities(req, res) {
   try {
-    const activities = await activityService.getActivitiesForOrganizer(
+    const activities = await activityService.getActivitiesForUser(
       req.user.userId
     );
 
@@ -123,7 +123,7 @@ async function getActivityById(req, res) {
   }
 
   try {
-    const activity = await activityService.getActivityById(
+    const activity = await activityService.getAccessibleActivityById(
       req.user.userId,
       activityId
     );
@@ -144,8 +144,486 @@ async function getActivityById(req, res) {
   }
 }
 
+async function inviteUser(req, res) {
+  const activityId = Number(req.params.id);
+  const userId = Number(req.body && req.body.user_id);
+
+  if (!Number.isSafeInteger(activityId) || activityId <= 0) {
+    return res.status(400).json({
+      message: "Activity ID must be a positive integer",
+    });
+  }
+
+  if (!Number.isSafeInteger(userId) || userId <= 0) {
+    return res.status(400).json({
+      message: "user_id must be a positive integer",
+    });
+  }
+
+  if (userId === Number(req.user.userId)) {
+    return res.status(400).json({
+      message: "You cannot invite yourself",
+    });
+  }
+
+  try {
+    const result = await activityService.inviteUser(
+      req.user.userId,
+      activityId,
+      userId
+    );
+
+    if (result.notFound) {
+      return res.status(404).json({
+        message: "Activity not found",
+      });
+    }
+
+    if (result.forbidden) {
+      return res.status(403).json({
+        message: "Only the activity organizer can invite participants",
+      });
+    }
+
+    if (result.notFriend) {
+      return res.status(403).json({
+        message: "Only accepted friends can be invited",
+      });
+    }
+
+    return res.status(201).json({ invitation: result.invitation });
+  } catch (err) {
+    if (err.code === "ER_DUP_ENTRY") {
+      return res.status(409).json({
+        message: "This user has already been invited to the activity",
+      });
+    }
+
+    if (err.code === "ER_NO_REFERENCED_ROW_2") {
+      return res.status(404).json({
+        message: "User not found",
+      });
+    }
+
+    console.error("Invite activity participant error:", err);
+
+    return res.status(500).json({
+      message: "Unable to invite participant",
+    });
+  }
+}
+
+async function getInvitations(req, res) {
+  try {
+    const invitations = await activityService.getPendingInvitations(
+      req.user.userId
+    );
+
+    return res.status(200).json({ invitations });
+  } catch (err) {
+    console.error("Get activity invitations error:", err);
+
+    return res.status(500).json({
+      message: "Unable to retrieve invitations",
+    });
+  }
+}
+
+async function respondToInvitation(req, res) {
+  const invitationId = Number(req.params.id);
+  if (!Number.isSafeInteger(invitationId) || invitationId <= 0) {
+    return res.status(400).json({
+      message: "Invitation ID must be a positive integer",
+    });
+  }
+
+  const { status } = req.body || {};
+  if (status !== "accepted" && status !== "declined") {
+    return res.status(400).json({
+      message: "status must be either accepted or declined",
+    });
+  }
+
+  try {
+    const result = await activityService.respondToInvitation(
+      invitationId,
+      req.user.userId,
+      status
+    );
+
+    if (result.notFound) {
+      return res.status(404).json({
+        message: "Invitation not found",
+      });
+    }
+
+    if (result.conflict) {
+      return res.status(409).json({
+        message: "Only pending invitations can be responded to",
+      });
+    }
+
+    return res.status(200).json({ invitation: result.invitation });
+  } catch (err) {
+    console.error("Respond to activity invitation error:", err);
+
+    return res.status(500).json({
+      message: "Unable to update invitation",
+    });
+  }
+}
+
+async function completeActivity(req, res) {
+  const activityId = Number(req.params.id);
+  if (!Number.isSafeInteger(activityId) || activityId <= 0) {
+    return res.status(400).json({
+      message: "Activity ID must be a positive integer",
+    });
+  }
+
+  try {
+    const result = await activityService.completeActivity(
+      req.user.userId,
+      activityId
+    );
+
+    if (result.notFound) {
+      return res.status(404).json({
+        message: "Activity not found",
+      });
+    }
+
+    if (result.forbidden) {
+      return res.status(403).json({
+        message: "Only the organizer or an accepted participant can complete this activity",
+      });
+    }
+
+    return res.status(200).json({ completion: result.completion });
+  } catch (err) {
+    console.error("Complete activity error:", err);
+
+    return res.status(500).json({
+      message: "Unable to record activity completion",
+    });
+  }
+}
+
+async function scheduleActivity(req, res) {
+  const activityId = Number(req.params.id);
+  if (!Number.isSafeInteger(activityId) || activityId <= 0) {
+    return res.status(400).json({
+      message: "Activity ID must be a positive integer",
+    });
+  }
+
+  if (
+    !req.body ||
+    typeof req.body.scheduled_at !== "string" ||
+    req.body.scheduled_at.trim() === ""
+  ) {
+    return res.status(400).json({
+      message: "scheduled_at is required and must be a valid date-time string",
+    });
+  }
+
+  const scheduledAt = normalizeScheduledAt(req.body.scheduled_at);
+  if (!scheduledAt.valid || scheduledAt.value === null) {
+    return res.status(400).json({
+      message: "scheduled_at is required and must be a valid date-time string",
+    });
+  }
+
+  try {
+    const result = await activityService.scheduleActivity(
+      req.user.userId,
+      activityId,
+      scheduledAt.value
+    );
+
+    if (result.notFound) {
+      return res.status(404).json({
+        message: "Activity not found",
+      });
+    }
+
+    if (result.forbidden) {
+      return res.status(403).json({
+        message: "Only the activity organizer can schedule it",
+      });
+    }
+
+    if (result.completed) {
+      return res.status(409).json({
+        message: "Completed activities cannot be rescheduled",
+      });
+    }
+
+    return res.status(200).json({ activity: result.activity });
+  } catch (err) {
+    console.error("Schedule activity error:", err);
+
+    return res.status(500).json({
+      message: "Unable to schedule activity",
+    });
+  }
+}
+
+async function getActivityParticipants(req, res) {
+  const activityId = Number(req.params.id);
+  if (!Number.isSafeInteger(activityId) || activityId <= 0) {
+    return res.status(400).json({
+      message: "Activity ID must be a positive integer",
+    });
+  }
+
+  try {
+    const result = await activityService.getActivityParticipants(
+      activityId,
+      req.user.userId
+    );
+
+    if (result.notFound) {
+      return res.status(404).json({
+        message: "Activity not found",
+      });
+    }
+
+    if (result.forbidden) {
+      return res.status(403).json({
+        message: "Only the organizer or accepted participants can view participants",
+      });
+    }
+
+    return res.status(200).json({ participants: result.participants });
+  } catch (err) {
+    console.error("Get activity participants error:", err);
+
+    return res.status(500).json({
+      message: "Unable to retrieve participants",
+    });
+  }
+}
+
+function getActivityId(req, res) {
+  const activityId = Number(req.params.id);
+  if (!Number.isSafeInteger(activityId) || activityId <= 0) {
+    res.status(400).json({
+      message: "Activity ID must be a positive integer",
+    });
+    return null;
+  }
+
+  return activityId;
+}
+
+function sendVotingError(res, result, allowCompleted = false) {
+  if (result.notFound || result.optionNotFound) {
+    return res.status(404).json({
+      message: result.optionNotFound ? "Voting option not found" : "Activity not found",
+    });
+  }
+
+  if (result.forbidden) {
+    return res.status(403).json({
+      message: "Only the organizer or an accepted participant can access voting",
+    });
+  }
+
+  if (result.completed && !allowCompleted) {
+    return res.status(409).json({
+      message: "Voting is unavailable for completed activities",
+    });
+  }
+
+  if (result.finalized) {
+    return res.status(409).json({
+      message: "Voting has already been finalized",
+    });
+  }
+
+  if (result.tooManyOptions) {
+    return res.status(409).json({
+      message: "An activity can have no more than three voting options",
+    });
+  }
+
+  return null;
+}
+
+async function publishVotingOptions(req, res) {
+  const activityId = getActivityId(req, res);
+  if (activityId === null) {
+    return;
+  }
+
+  const { options } = req.body || {};
+  if (!Array.isArray(options) || options.length === 0 || options.length > 3) {
+    return res.status(400).json({
+      message: "options must contain between one and three date-time strings",
+    });
+  }
+
+  const scheduledTimes = [];
+  for (const option of options) {
+    if (typeof option !== "string" || option.trim() === "") {
+      return res.status(400).json({
+        message: "Each option must be a valid date-time string",
+      });
+    }
+
+    const scheduledAt = normalizeScheduledAt(option);
+    if (!scheduledAt.valid || scheduledAt.value === null) {
+      return res.status(400).json({
+        message: "Each option must be a valid date-time string",
+      });
+    }
+
+    scheduledTimes.push(scheduledAt.value);
+  }
+
+  if (new Set(scheduledTimes).size !== scheduledTimes.length) {
+    return res.status(400).json({
+      message: "Voting options must have different scheduled times",
+    });
+  }
+
+  try {
+    const result = await activityService.publishVotingOptions(
+      req.user.userId,
+      activityId,
+      scheduledTimes
+    );
+    const errorResponse = sendVotingError(res, result);
+    if (errorResponse) {
+      return errorResponse;
+    }
+
+    return res.status(201).json(result);
+  } catch (err) {
+    if (err.code === "ER_DUP_ENTRY") {
+      return res.status(409).json({
+        message: "A voting option with that time already exists",
+      });
+    }
+
+    console.error("Publish activity voting options error:", err);
+
+    return res.status(500).json({
+      message: "Unable to publish voting options",
+    });
+  }
+}
+
+async function getVotingOptions(req, res) {
+  const activityId = getActivityId(req, res);
+  if (activityId === null) {
+    return;
+  }
+
+  try {
+    const result = await activityService.getVotingOptions(
+      activityId,
+      req.user.userId
+    );
+    const errorResponse = sendVotingError(res, result, true);
+    if (errorResponse) {
+      return errorResponse;
+    }
+
+    return res.status(200).json(result);
+  } catch (err) {
+    console.error("Get activity voting options error:", err);
+
+    return res.status(500).json({
+      message: "Unable to retrieve voting options",
+    });
+  }
+}
+
+async function castActivityVote(req, res) {
+  const activityId = getActivityId(req, res);
+  if (activityId === null) {
+    return;
+  }
+
+  const optionId = Number(req.body && req.body.option_id);
+  if (!Number.isSafeInteger(optionId) || optionId <= 0) {
+    return res.status(400).json({
+      message: "option_id must be a positive integer",
+    });
+  }
+
+  try {
+    const result = await activityService.castActivityVote(
+      req.user.userId,
+      activityId,
+      optionId
+    );
+    const errorResponse = sendVotingError(res, result);
+    if (errorResponse) {
+      return errorResponse;
+    }
+
+    return res.status(200).json({ vote: result.vote });
+  } catch (err) {
+    console.error("Cast activity vote error:", err);
+
+    return res.status(500).json({
+      message: "Unable to record vote",
+    });
+  }
+}
+
+async function finalizeVotingOption(req, res) {
+  const activityId = getActivityId(req, res);
+  if (activityId === null) {
+    return;
+  }
+
+  const optionId = Number(req.body && req.body.option_id);
+  if (!Number.isSafeInteger(optionId) || optionId <= 0) {
+    return res.status(400).json({
+      message: "option_id must be a positive integer",
+    });
+  }
+
+  try {
+    const result = await activityService.finalizeVotingOption(
+      req.user.userId,
+      activityId,
+      optionId
+    );
+    const errorResponse = sendVotingError(res, result);
+    if (errorResponse) {
+      return errorResponse;
+    }
+
+    return res.status(200).json({
+      activity: result.activity,
+      selected_option: result.selected_option,
+    });
+  } catch (err) {
+    console.error("Finalize activity voting error:", err);
+
+    return res.status(500).json({
+      message: "Unable to finalize activity time",
+    });
+  }
+}
+
 module.exports = {
   createActivity,
   getActivities,
   getActivityById,
+  inviteUser,
+  getInvitations,
+  respondToInvitation,
+  completeActivity,
+  scheduleActivity,
+  getActivityParticipants,
+  publishVotingOptions,
+  getVotingOptions,
+  castActivityVote,
+  finalizeVotingOption,
 };
