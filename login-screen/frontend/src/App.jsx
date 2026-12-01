@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
+import Planner from './Planner.jsx';
 import { login, currentUser } from './api.js';
 
 export default function App() {
+  const [token, setToken] = useState('');
   const [user, setUser] = useState(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -23,6 +25,7 @@ export default function App() {
       const profile = await currentUser(result.token);
       if (!profile.user) throw new Error('The server did not return your profile.');
       setPassword('');
+      setToken(result.token);
       setUser(profile.user);
     } catch (err) {
       setError(err.message);
@@ -32,6 +35,7 @@ export default function App() {
   }
 
   function signOut() {
+    setToken('');
     setUser(null);
     setEmail('');
     setPassword('');
@@ -52,6 +56,7 @@ export default function App() {
           <h1 id="dashboard-title">Dashboard</h1>
           <p role="status">Welcome, {user.name}.</p>
         </div>
+        <Planner token={token} />
       </main>
     </>;
   }

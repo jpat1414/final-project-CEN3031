@@ -33,7 +33,16 @@ async function createUsrTbl() {
       )
     `);
 
-    console.log("Users and activities tables ready");
+    await db.execute(`CREATE TABLE IF NOT EXISTS activity_invitations (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      activity_id INT NOT NULL,
+      invitee_id INT NOT NULL,
+      status ENUM('pending','accepted','declined') NOT NULL DEFAULT 'pending',
+      UNIQUE KEY unique_invitation (activity_id, invitee_id),
+      FOREIGN KEY (activity_id) REFERENCES activities(id) ON DELETE CASCADE,
+      FOREIGN KEY (invitee_id) REFERENCES users(id) ON DELETE CASCADE
+    )`);
+    console.log("Users, activities and invitations tables ready");
 
   } catch (err) {
 

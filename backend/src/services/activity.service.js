@@ -9,7 +9,7 @@ const ACTIVITY_COLUMNS = `
   location,
   latitude,
   longitude,
-  scheduled_at,
+  DATE_FORMAT(scheduled_at, '%Y-%m-%dT%H:%i:%sZ') AS scheduled_at,
   status,
   created_at
 `;

@@ -19,4 +19,6 @@ app.use("/api/auth", authRoutes);
 app.use("/api/weather", weatherRoutes);
 app.use("/api/activities", activityRoutes);
 
+app.use("/api/invitations", require("./routes/invitations.routes"));
+
 module.exports = app;
