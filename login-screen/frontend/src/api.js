@@ -1,4 +1,7 @@
-const base = (import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/$/, '');
+const base = (
+  import.meta.env.VITE_API_URL ||
+  'https://nyriu61xvd.execute-api.us-east-1.amazonaws.com'
+).replace(/\/$/, '');
 
 async function request(path, options = {}) {
   let response;
@@ -15,6 +18,10 @@ async function request(path, options = {}) {
 export const login = (email, password) => request('/login', {
   method: 'POST', headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({ email, password }),
+});
+export const register = (name, email, password) => request('/register', {
+  method: 'POST', headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ name, email, password }),
 });
 export const currentUser = token => request('/me', {
   headers: { Authorization: `Bearer ${token}` },

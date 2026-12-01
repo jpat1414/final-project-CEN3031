@@ -1,23 +1,37 @@
 import React, { useState } from 'react';
-import { login, currentUser } from './api.js';
+import { login, register, currentUser } from './api.js';
 
 export default function App() {
   const [user, setUser] = useState(null);
+  const [mode, setMode] = useState('login');
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
 
   async function submit(event) {
     event.preventDefault();
     if (busy) return;
     setError('');
-    if (!email.trim() || !password) {
-      setError('Enter your email and password.');
+    setNotice('');
+    if ((mode === 'register' && !name.trim()) || !email.trim() || !password) {
+      setError(mode === 'register'
+        ? 'Enter your name, email, and password.'
+        : 'Enter your email and password.');
       return;
     }
     setBusy(true);
     try {
+      if (mode === 'register') {
+        await register(name.trim(), email.trim(), password);
+        setPassword('');
+        setMode('login');
+        setNotice('Account created. Sign in with your new account.');
+        return;
+      }
+
       const result = await login(email.trim(), password);
       if (!result.token) throw new Error('The server did not return a login token.');
       const profile = await currentUser(result.token);
@@ -33,9 +47,12 @@ export default function App() {
 
   function signOut() {
     setUser(null);
+    setName('');
     setEmail('');
     setPassword('');
     setError('');
+    setNotice('');
+    setMode('login');
   }
 
   if (user) {
@@ -58,13 +75,26 @@ export default function App() {
 
   return <><header className="site-header">WeatherWindow</header><main>
     <section aria-label="Account access" className="account-form">
-      <h1>Sign in</h1><p className="form-description">Enter your account details to continue.</p>
+      <h1>{mode === 'login' ? 'Sign in' : 'Create account'}</h1><p className="form-description">{mode === 'login' ? 'Enter your account details to continue.' : 'Create an account to get started.'}</p>
       <form onSubmit={submit}>
+        {mode === 'register' && <>
+          <label htmlFor="name">Name</label><input id="name" type="text" autoComplete="name" placeholder="Your name" value={name} onChange={e => setName(e.target.value)} disabled={busy} required/>
+        </>}
         <label htmlFor="email">Email address</label><input id="email" type="email" autoComplete="username" placeholder="you@example.com" value={email} onChange={e => setEmail(e.target.value)} disabled={busy} required/>
-        <label htmlFor="password">Password</label><input id="password" type="password" autoComplete="current-password" placeholder="Enter your password" value={password} onChange={e => setPassword(e.target.value)} disabled={busy} required/>
+        <label htmlFor="password">Password</label><input id="password" type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} placeholder="Enter your password" value={password} onChange={e => setPassword(e.target.value)} disabled={busy} required/>
         {error && <p className="error" role="alert">{error}</p>}
-        <button type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+        {notice && <p role="status">{notice}</p>}
+        <button type="submit" disabled={busy}>{busy ? (mode === 'login' ? 'Signing in…' : 'Creating account…') : (mode === 'login' ? 'Sign in' : 'Create account')}</button>
       </form>
+      <button type="button" onClick={() => {
+        setMode(mode === 'login' ? 'register' : 'login');
+        setName('');
+        setPassword('');
+        setError('');
+        setNotice('');
+      }} disabled={busy}>
+        {mode === 'login' ? 'Create an account' : 'Back to sign in'}
+      </button>
     </section>
   </main></>;
 }
