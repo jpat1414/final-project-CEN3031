@@ -1,6 +1,6 @@
 import React from 'react';
 import { test, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from './App.jsx';
 
@@ -14,7 +14,9 @@ const json = (body, ok = true) => ({ ok, json: async () => body });
 
 test('logs in with backend contract, verifies profile, then signs out', async () => {
   const fetch = vi.fn().mockResolvedValueOnce(json({ token: 'test-token' }))
-    .mockResolvedValueOnce(json({ user: { name: 'Adib', email: 'adib@example.com' } }));
+    .mockResolvedValueOnce(json({ user: { name: 'Adib', email: 'adib@example.com' } }))
+    .mockResolvedValueOnce(json({ activities: [] }))
+    .mockResolvedValueOnce(json({ invitations: [] }));
   vi.stubGlobal('fetch', fetch);
   render(<App />);
   const user = await fill();
@@ -85,7 +87,9 @@ test('registers against the deployed API and returns to sign in', async () => {
 
 test('uses the deployed API for login and authenticated profile requests', async () => {
   const fetch = vi.fn().mockResolvedValueOnce(json({ token: 'test-token' }))
-    .mockResolvedValueOnce(json({ user: { name: 'Adib', email: 'adib@example.com' } }));
+    .mockResolvedValueOnce(json({ user: { name: 'Adib', email: 'adib@example.com' } }))
+    .mockResolvedValueOnce(json({ activities: [] }))
+    .mockResolvedValueOnce(json({ invitations: [] }));
   vi.stubGlobal('fetch', fetch);
   render(<App />);
   const user = await fill();
@@ -98,4 +102,65 @@ test('uses the deployed API for login and authenticated profile requests', async
     'https://nyriu61xvd.execute-api.us-east-1.amazonaws.com/api/auth/me',
   );
   expect(fetch.mock.calls[1][1].headers.Authorization).toBe('Bearer test-token');
+});
+
+test('organizer publishes time options, changes a vote, and finalizes a time', async () => {
+  const activity = { id: 42, name: 'Park walk', location: 'Gainesville', role: 'organizer', status: 'pending' };
+  let options = [];
+  let optionId;
+  let finalized = false;
+  const fetch = vi.fn(async (url, request) => {
+    const path = new URL(url).pathname;
+    if (path === '/api/auth/login') return json({ token: 'organizer-token' });
+    if (path === '/api/auth/me') return json({ user: { name: 'Adib', email: 'adib@example.com' } });
+    expect(request.headers.Authorization).toBe('Bearer organizer-token');
+    if (path === '/api/activities') return json({ activities: [activity] });
+    if (path === '/api/activities/invitations') return json({ invitations: [] });
+    if (path === '/api/activities/42/voting-options') {
+      if (request.method === 'POST') {
+        options = JSON.parse(request.body).options.map((scheduled_at, index) => ({
+          id: index + 1, scheduled_at,
+        }));
+      }
+      return json({
+        options: options.map(option => ({
+          ...option, vote_count: Number(option.id === optionId),
+          finalized: finalized && option.id === optionId,
+        })),
+        current_vote: optionId ? { option_id: optionId } : null,
+        finalized,
+      });
+    }
+    if (path === '/api/activities/42/votes' && request.method === 'POST') {
+      optionId = JSON.parse(request.body).option_id;
+      return json({ vote: { option_id: optionId } });
+    }
+    if (path === '/api/activities/42/voting/finalize' && request.method === 'PATCH') {
+      expect(JSON.parse(request.body).option_id).toBe(optionId);
+      finalized = true;
+      return json({ activity, selected_option: options.find(option => option.id === optionId) });
+    }
+    throw new Error(`Unexpected request: ${path}`);
+  });
+  vi.stubGlobal('fetch', fetch);
+  render(<App />);
+  const user = await fill();
+  await user.click(screen.getByRole('button', { name: 'Sign in' }));
+  fireEvent.change(await screen.findByLabelText('Proposed time 1'), {
+    target: { value: '2027-01-10T09:30' },
+  });
+  await user.click(screen.getByRole('button', { name: 'Add another time' }));
+  fireEvent.change(screen.getByLabelText('Proposed time 2'), {
+    target: { value: '2027-01-10T10:30' },
+  });
+  await user.click(screen.getByRole('button', { name: 'Publish options' }));
+  expect(await screen.findAllByRole('button', { name: 'Vote', exact: true })).toHaveLength(2);
+  await user.click(screen.getAllByRole('button', { name: 'Vote', exact: true })[0]);
+  expect(await screen.findByText(/1 vote · Your vote/)).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Change vote' }));
+  expect(optionId).toBe(2);
+  await user.click(screen.getAllByRole('button', { name: 'Finalize time' })[1]);
+  await user.click(screen.getByRole('button', { name: 'Confirm final time' }));
+  expect(await screen.findByText(/Voting is closed/)).toBeInTheDocument();
+  expect(screen.getByText(/Your vote · Scheduled/)).toBeInTheDocument();
 });

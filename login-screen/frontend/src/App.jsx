@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
+import VotingDashboard from './VotingDashboard.jsx';
 import { login, register, currentUser } from './api.js';
 
 export default function App() {
-  const [user, setUser] = useState(null);
+  const [session, setSession] = useState(null);
+  const user = session?.user;
   const [mode, setMode] = useState('login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -37,7 +39,7 @@ export default function App() {
       const profile = await currentUser(result.token);
       if (!profile.user) throw new Error('The server did not return your profile.');
       setPassword('');
-      setUser(profile.user);
+      setSession({ user: profile.user, token: result.token });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -46,7 +48,7 @@ export default function App() {
   }
 
   function signOut() {
-    setUser(null);
+    setSession(null);
     setName('');
     setEmail('');
     setPassword('');
@@ -69,6 +71,7 @@ export default function App() {
           <h1 id="dashboard-title">Dashboard</h1>
           <p role="status">Welcome, {user.name}.</p>
         </div>
+        <VotingDashboard token={session.token} />
       </main>
     </>;
   }

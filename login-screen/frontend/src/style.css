@@ -34,3 +34,42 @@ main.dashboard { display: block; place-items: normal; padding: 48px clamp(24px, 
 .dashboard-heading p { color: #667387; font-size: 14px; margin: 8px 0 0; }
 @media (max-width: 600px) { .account-email { display: none; } .dashboard-header { gap: 12px; } main.dashboard { padding-top: 32px; } }
 
+.voting-dashboard { max-width: 760px; margin-top: 28px; }
+.voting-dashboard h2 { margin: 0 0 16px; }
+.voting-dashboard h3, .voting-dashboard h4 { margin: 0; }
+.voting-dashboard select {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #cbd4df;
+  border-radius: 7px;
+  background: white;
+  color: inherit;
+  font: inherit;
+}
+.voting-card, .activity-create {
+  margin-top: 18px;
+  padding: 20px;
+  border: 1px solid #e5eaf0;
+  border-radius: 12px;
+}
+.voting-heading, .voting-actions, .voting-options li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.voting-heading, .voting-options li { justify-content: space-between; }
+.voting-heading { margin-bottom: 20px; }
+.voting-heading p, .voting-options p { margin: 4px 0 0; }
+.voting-dashboard button { width: auto; margin: 0; min-height: 36px; padding: 7px 13px; }
+.voting-options { list-style: none; margin: 12px 0 0; padding: 0; }
+.voting-options li { border-top: 1px solid #e5eaf0; padding: 14px 0; }
+.voting-confirm { flex: 1 0 100%; }
+.voting-confirm p { margin: 0 0 10px; }
+.voting-dashboard fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.voting-dashboard legend, .activity-create summary { font-weight: 650; }
+.activity-create summary { cursor: pointer; }
+.publish-options { margin-top: 16px; }
+.publish-options .voting-actions, .activity-create button { margin-top: 16px; }
+.publish-options input { max-width: 320px; }
+.coordinate-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
