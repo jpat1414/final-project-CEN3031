@@ -3,65 +3,49 @@ const base = (
   'https://nyriu61xvd.execute-api.us-east-1.amazonaws.com'
 ).replace(/\/$/, '');
 
-async function request(path, options = {}) {
+export async function api(path, token, method = 'GET', body) {
+  const options = { method, headers: {} };
+  if (token) {
+    options.headers.Authorization = `Bearer ${token}`;
+  }
+  if (body !== undefined) {
+    options.headers['Content-Type'] = 'application/json';
+    options.body = JSON.stringify(body);
+  }
+
   let response;
   try {
     response = await fetch(`${base}/api${path}`, options);
   } catch {
     throw new Error('Cannot reach the server. Please try again later.');
   }
+
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.message || 'The request failed. Please try again.');
+  if (!response.ok) {
+    throw new Error(data.message || 'The request failed. Please try again.');
+  }
   return data;
 }
 
-export const login = (email, password) => request('/auth/login', {
-  method: 'POST', headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ email, password }),
-});
-export const register = (name, email, password) => request('/auth/register', {
-  method: 'POST', headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ name, email, password }),
-});
-export const currentUser = token => request('/auth/me', {
-  headers: { Authorization: `Bearer ${token}` },
-});
+export const login = (email, password) =>
+  api('/auth/login', null, 'POST', { email, password });
 
-function activityRequest(token, path = '', method = 'GET', body) {
-  const headers = { Authorization: `Bearer ${token}` };
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
-  return request(`/activities${path}`, {
-    method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  });
-}
+export const register = (name, email, password) =>
+  api('/auth/register', null, 'POST', { name, email, password });
 
-export const plannerRequest = (token, path, method = 'GET', body) => request(path, {
-  method,
-  headers: { Authorization: `Bearer ${token}`, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
-  ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-});
+export const currentUser = token => api('/auth/me', token);
 
-export const listActivities = token => activityRequest(token);
-export const createActivity = (token, activity) =>
-  activityRequest(token, '', 'POST', activity);
-export const listInvitations = token => activityRequest(token, '/invitations');
+export const listActivities = token => api('/activities', token);
+export const createActivity = (token, body) =>
+  api('/activities', token, 'POST', body);
+export const listInvitations = token => api('/activities/invitations', token);
 export const acceptInvitation = (token, id) =>
-  activityRequest(token, `/invitations/${id}`, 'PATCH', { status: 'accepted' });
+  api(`/activities/invitations/${id}`, token, 'PATCH', { status: 'accepted' });
 export const getVotingOptions = (token, id) =>
-  activityRequest(token, `/${id}/voting-options`);
+  api(`/activities/${id}/voting-options`, token);
 export const publishVotingOptions = (token, id, options) =>
-  activityRequest(token, `/${id}/voting-options`, 'POST', { options });
+  api(`/activities/${id}/voting-options`, token, 'POST', { options });
 export const castVote = (token, id, optionId) =>
-  activityRequest(token, `/${id}/votes`, 'POST', { option_id: optionId });
+  api(`/activities/${id}/votes`, token, 'POST', { option_id: optionId });
 export const finalizeVote = (token, id, optionId) =>
-  activityRequest(token, `/${id}/voting/finalize`, 'PATCH', { option_id: optionId });
-export const searchFriends = (token, query) => plannerRequest(
-  token,
-  `/friends/search?q=${encodeURIComponent(query)}`,
-);
-export const inviteFriend = (token, activityId, userId) => plannerRequest(
-  token,
-  `/activities/${activityId}/invite`,
-  'POST',
-  { user_id: userId },
-);
+  api(`/activities/${id}/voting/finalize`, token, 'PATCH', { option_id: optionId });
