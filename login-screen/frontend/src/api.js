@@ -31,9 +31,15 @@ function activityRequest(token, path = '', method = 'GET', body) {
   const headers = { Authorization: `Bearer ${token}` };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   return request(`/activities${path}`, {
-    method, headers, body: JSON.stringify(body),
+    method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
 }
+
+export const plannerRequest = (token, path, method = 'GET', body) => request(path, {
+  method,
+  headers: { Authorization: `Bearer ${token}`, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+  ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+});
 
 export const listActivities = token => activityRequest(token);
 export const createActivity = (token, activity) =>
@@ -49,3 +55,13 @@ export const castVote = (token, id, optionId) =>
   activityRequest(token, `/${id}/votes`, 'POST', { option_id: optionId });
 export const finalizeVote = (token, id, optionId) =>
   activityRequest(token, `/${id}/voting/finalize`, 'PATCH', { option_id: optionId });
+export const searchFriends = (token, query) => plannerRequest(
+  token,
+  `/friends/search?q=${encodeURIComponent(query)}`,
+);
+export const inviteFriend = (token, activityId, userId) => plannerRequest(
+  token,
+  `/activities/${activityId}/invite`,
+  'POST',
+  { user_id: userId },
+);

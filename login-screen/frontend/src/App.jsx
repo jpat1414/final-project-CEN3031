@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import VotingDashboard from './VotingDashboard.jsx';
+import Planner from './Planner.jsx';
 import { login, register, currentUser } from './api.js';
 
 export default function App() {
@@ -72,6 +73,7 @@ export default function App() {
           <p role="status">Welcome, {user.name}.</p>
         </div>
         <VotingDashboard token={session.token} />
+        <Planner token={session.token} />
       </main>
     </>;
   }
